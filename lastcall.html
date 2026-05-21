@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LastCall — Tonight's drops</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --bg-soft: #141414;
+    --surface: #1a1a1a;
+    --surface-2: #222;
+    --ink: #fafafa;
+    --ink-muted: #a1a1aa;
+    --ink-faint: #71717a;
+    --line: rgba(255,255,255,0.08);
+    --line-strong: rgba(255,255,255,0.16);
+    --accent: #84cc16;       /* electric lime */
+    --accent-2: #f97316;     /* hot orange */
+    --hot: #ef4444;          /* red urgency */
+    --gold: #fbbf24;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg); color: var(--ink);
+    font-family: 'Inter', -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.4;
+    overflow-x: hidden;
+  }
+  body { min-height: 100vh; }
+
+  /* ============== TAB SWITCHER ============== */
+  .mode-switch {
+    position: fixed;
+    top: 16px; left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    background: rgba(20,20,20,0.85);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 4px;
+    display: flex;
+    gap: 2px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .mode-btn {
+    background: transparent;
+    color: var(--ink-muted);
+    border: none;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .mode-btn:hover { color: var(--ink); }
+  .mode-btn.active {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .mode-btn .dot {
+    width: 6px; height: 6px;
+    background: var(--hot); border-radius: 50%;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.3; transform: scale(0.5); }
+  }
+
+  /* ============== TOP STATUS BAR ============== */
+  .status-bar {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 99;
+    background: rgba(20,20,20,0.85);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .status-bar .savings {
+    color: var(--accent);
+    font-feature-settings: 'tnum';
+  }
+  .status-bar .divider { color: var(--ink-faint); }
+  .status-bar .streak { color: var(--gold); display: inline-flex; align-items: center; gap: 3px; }
+
+  .top-right {
+    position: fixed;
+    top: 16px; right: 16px;
+    z-index: 99;
+    display: flex;
+    gap: 8px;
+  }
+  .icon-btn {
+    width: 38px; height: 38px;
+    background: rgba(20,20,20,0.85);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--ink);
+    position: relative;
+  }
+  .icon-btn svg {
+    width: 18px; height: 18px;
+    stroke: currentColor; fill: none; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .icon-btn .notif-dot {
+    position: absolute; top: 6px; right: 6px;
+    width: 8px; height: 8px;
+    background: var(--hot); border-radius: 50%;
+    border: 2px solid var(--bg);
+  }
+
+  /* ============== SWIPE FEED (Mode 1) — vertical scroll snap ============== */
+  .swipe-feed {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    overflow-y: scroll;
+    overflow-x: hidden;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    overscroll-behavior: contain;
+  }
+  .swipe-feed::-webkit-scrollbar { display: none; }
+
+  .swipe-card {
+    width: 100%;
+    height: 100vh;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 76px 16px 32px;
+    position: relative;
+  }
+
+  .swipe-card-inner {
+    width: 100%;
+    max-width: 440px;
+    height: 100%;
+    border-radius: 28px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.6);
+    transform: scale(0.96);
+    opacity: 0.5;
+    transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.4s ease;
+  }
+  .swipe-card.in-view .swipe-card-inner {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  .swipe-cover {
+    flex: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 20px;
+    overflow: hidden;
+  }
+  /* Each cover has its own gradient (becomes real images later) */
+  .swipe-cover.cv-1 { background: linear-gradient(135deg, #ec4899 0%, #db2777 50%, #831843 100%); }
+  .swipe-cover.cv-2 { background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 50%, #1e3a8a 100%); }
+  .swipe-cover.cv-3 { background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 50%, #4c1d95 100%); }
+  .swipe-cover.cv-4 { background: linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #7c2d12 100%); }
+  .swipe-cover.cv-5 { background: linear-gradient(135deg, #10b981 0%, #059669 50%, #064e3b 100%); }
+  .swipe-cover.cv-6 { background: linear-gradient(135deg, #f43f5e 0%, #be123c 50%, #4c0519 100%); }
+  .swipe-cover.cv-7 { background: linear-gradient(135deg, #6366f1 0%, #4338ca 50%, #1e1b4b 100%); }
+  .swipe-cover.cv-8 { background: linear-gradient(135deg, #f97316 0%, #c2410c 50%, #431407 100%); }
+  .swipe-cover::after {
+    content: '';
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(circle at 30% 20%, rgba(255,255,255,0.18) 0%, transparent 50%),
+      radial-gradient(circle at 80% 90%, rgba(0,0,0,0.4) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .cover-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    position: relative;
+    z-index: 2;
+  }
+  .cover-badges {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+  }
+  .cat-tag {
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(10px);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .live-tag {
+    background: var(--hot);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    display: inline-flex; align-items: center; gap: 4px;
+    animation: shake 3s ease-in-out infinite;
+  }
+  .live-tag .pulse-dot {
+    width: 6px; height: 6px;
+    background: #fff; border-radius: 50%;
+    animation: pulse 1s ease-in-out infinite;
+  }
+  @keyframes shake {
+    0%, 92%, 100% { transform: rotate(0); }
+    94% { transform: rotate(-2deg); }
+    96% { transform: rotate(2deg); }
+    98% { transform: rotate(-1deg); }
+  }
+  .cover-text {
+    position: relative;
+    z-index: 2;
+  }
+  .cover-meta {
+    color: rgba(255,255,255,0.85);
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cover-meta svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; }
+  .cover-title {
+    color: #fff;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.05;
+    margin-bottom: 8px;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+  .cover-venue {
+    color: rgba(255,255,255,0.9);
+    font-size: 15px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cover-venue svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+  /* The price + action panel */
+  .price-panel {
+    background: var(--surface);
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: relative;
+  }
+  .price-block {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .price-now {
+    font-size: 52px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 0.9;
+    color: var(--ink);
+    font-feature-settings: 'tnum';
+  }
+  .price-now .dollar-sign {
+    font-size: 28px;
+    font-weight: 700;
+    vertical-align: top;
+    margin-right: 1px;
+    opacity: 0.7;
+  }
+  .price-context {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .price-old {
+    font-size: 14px;
+    color: var(--ink-faint);
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+  }
+  .save-amount {
+    font-size: 13px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .grab-btn {
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    padding: 14px 22px;
+    border-radius: 14px;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .grab-btn:hover {
+    transform: scale(1.03);
+    box-shadow: 0 10px 30px rgba(132, 204, 22, 0.4);
+  }
+  .grab-btn:active { transform: scale(0.97); }
+
+  /* Urgency strip just above price panel */
+  .urgency-strip {
+    background: rgba(239, 68, 68, 0.15);
+    border-top: 1px solid rgba(239, 68, 68, 0.3);
+    border-bottom: 1px solid rgba(239, 68, 68, 0.3);
+    color: #fca5a5;
+    padding: 8px 20px;
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .urgency-strip .countdown {
+    color: #fff;
+    font-feature-settings: 'tnum';
+    background: var(--hot);
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+  }
+  .urgency-strip .left-count {
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .urgency-strip .left-count::before {
+    content: ''; width: 6px; height: 6px;
+    background: var(--hot); border-radius: 50%;
+    animation: pulse 1s ease-in-out infinite;
+  }
+
+  /* Save button now sits inline on each card */
+  .quick-save {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 44px; height: 44px;
+    background: rgba(0,0,0,0.4);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #fff;
+    transition: all 0.15s;
+    z-index: 3;
+  }
+  .quick-save:hover {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+    transform: scale(1.08);
+  }
+  .quick-save.saved {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+  }
+  .quick-save svg {
+    width: 20px; height: 20px;
+    stroke: currentColor; fill: none; stroke-width: 2.2;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .quick-save.saved svg { fill: currentColor; }
+
+  /* Scroll progress dots */
+  .scroll-progress {
+    position: fixed;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .scroll-dot {
+    width: 4px; height: 4px;
+    background: rgba(255,255,255,0.25);
+    border-radius: 50%;
+    transition: all 0.3s ease;
+  }
+  .scroll-dot.active {
+    background: var(--accent);
+    height: 20px;
+    border-radius: 4px;
+  }
+
+  /* ============== SAVED SCREEN MICRO-CELEBRATION ============== */
+  .saved-toast {
+    position: fixed;
+    top: 80px; left: 50%; transform: translateX(-50%);
+    background: var(--accent);
+    color: var(--bg);
+    padding: 12px 20px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 14px;
+    z-index: 200;
+    box-shadow: 0 20px 50px rgba(132, 204, 22, 0.4);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.3s ease;
+  }
+  .saved-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    animation: bounceIn 0.5s ease;
+  }
+  @keyframes bounceIn {
+    0% { transform: translateX(-50%) scale(0.3); opacity: 0; }
+    60% { transform: translateX(-50%) scale(1.1); opacity: 1; }
+    100% { transform: translateX(-50%) scale(1); }
+  }
+
+  /* ============== FEED MODE (Mode 2) ============== */
+  .feed-mode {
+    display: none;
+    padding: 76px 16px 60px;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  .feed-mode.active { display: block; }
+
+  .feed-hero {
+    margin-bottom: 28px;
+  }
+  .feed-hero h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin-bottom: 8px;
+  }
+  .feed-hero .gradient-text {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .feed-hero p {
+    color: var(--ink-muted);
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .live-pulse {
+    width: 7px; height: 7px;
+    background: var(--accent); border-radius: 50%;
+    box-shadow: 0 0 12px var(--accent);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  /* Sticky filter bar */
+  .filter-bar {
+    position: sticky;
+    top: 0;
+    background: rgba(10,10,10,0.92);
+    backdrop-filter: blur(20px);
+    z-index: 30;
+    padding: 12px 0;
+    margin: 0 -16px 24px;
+    padding-left: 16px;
+    padding-right: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .filter-row {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .filter-row::-webkit-scrollbar { display: none; }
+  .filter-pill {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+  .filter-pill:hover { border-color: var(--line-strong); }
+  .filter-pill.active {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+  .filter-pill.pill-select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%23a1a1aa' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 9px;
+    padding-right: 28px;
+  }
+
+  /* ============== LOCATION SEARCH INPUT ============== */
+  .loc-search-wrap {
+    position: relative;
+    flex-shrink: 0;
+  }
+  .loc-input-pill {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0 10px 0 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    transition: all 0.15s;
+    min-width: 240px;
+  }
+  .loc-input-pill:hover { border-color: var(--line-strong); }
+  .loc-input-pill:focus-within {
+    border-color: var(--ink);
+    background: var(--bg-soft);
+  }
+  .loc-input-pill svg {
+    width: 14px; height: 14px;
+    stroke: var(--ink-faint); fill: none; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+  .loc-input-pill.has-value svg { stroke: var(--ink); }
+  .loc-input {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    width: 100%;
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+  }
+  .loc-input::placeholder { color: var(--ink-faint); font-weight: 400; }
+  .loc-clear {
+    background: transparent;
+    border: none;
+    color: var(--ink-faint);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 50%;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+  }
+  .loc-clear svg {
+    width: 12px; height: 12px;
+    stroke: currentColor;
+  }
+  .loc-clear:hover { color: var(--ink); background: var(--surface-2); }
+  .loc-input-pill.has-value .loc-clear { display: inline-flex; }
+
+  .loc-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 100;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 16px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+    width: 280px;
+    overflow: hidden;
+    display: none;
+    flex-direction: column;
+  }
+  .loc-popover.open { display: flex; }
+
+  .loc-list {
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 6px;
+  }
+  .loc-list::-webkit-scrollbar { width: 6px; }
+  .loc-list::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
+
+  .loc-item {
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--ink);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background 0.1s;
+  }
+  .loc-item:hover { background: var(--bg-soft); }
+  .loc-item.active { background: var(--bg-soft); }
+  .loc-item .loc-name { font-weight: 500; flex: 1; }
+  .loc-item .loc-count {
+    color: var(--ink-faint);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .loc-item .loc-icon {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    background: var(--bg-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .loc-item .loc-icon svg {
+    width: 14px; height: 14px;
+    stroke: var(--ink-muted); fill: none; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .loc-item.active .loc-icon {
+    background: var(--accent);
+  }
+  .loc-item.active .loc-icon svg { stroke: var(--bg); }
+
+  .loc-list-empty {
+    padding: 20px 12px;
+    text-align: center;
+    color: var(--ink-faint);
+    font-size: 13px;
+  }
+
+  /* Refresh indicator */
+  .refresh-banner {
+    background: rgba(132, 204, 22, 0.1);
+    border: 1px solid rgba(132, 204, 22, 0.3);
+    color: var(--accent);
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .refresh-banner:hover { background: rgba(132, 204, 22, 0.15); }
+  .refresh-banner svg {
+    width: 14px; height: 14px;
+    stroke: currentColor; fill: none; stroke-width: 2;
+  }
+
+  .section { margin-bottom: 36px; }
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 14px;
+  }
+  .section-head h2 {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .section-head .for-you-badge {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+    color: var(--bg);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .section-head .see-all {
+    color: var(--ink-muted);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 14px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    position: relative;
+  }
+  .card:hover {
+    border-color: var(--line-strong);
+    transform: translateY(-3px);
+    box-shadow: 0 16px 40px rgba(0,0,0,0.4);
+  }
+
+  .card-cover {
+    height: 120px;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 10px;
+  }
+  .card-cover.cv-1 { background: linear-gradient(135deg, #ec4899, #831843); }
+  .card-cover.cv-2 { background: linear-gradient(135deg, #3b82f6, #1e3a8a); }
+  .card-cover.cv-3 { background: linear-gradient(135deg, #8b5cf6, #4c1d95); }
+  .card-cover.cv-4 { background: linear-gradient(135deg, #f59e0b, #7c2d12); }
+  .card-cover.cv-5 { background: linear-gradient(135deg, #10b981, #064e3b); }
+  .card-cover.cv-6 { background: linear-gradient(135deg, #f43f5e, #4c0519); }
+  .card-cover.cv-7 { background: linear-gradient(135deg, #6366f1, #1e1b4b); }
+  .card-cover.cv-8 { background: linear-gradient(135deg, #f97316, #431407); }
+  .card-cover::after {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(circle at 20% 80%, rgba(255,255,255,0.15), transparent 50%);
+  }
+
+  .card-cover .mini-cat {
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(10px);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    z-index: 1;
+  }
+
+  .card-body {
+    padding: 12px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+  }
+  .card-meta {
+    color: var(--ink-muted);
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  /* Live signal inside card */
+  .live-signal {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--hot);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .live-signal::before {
+    content: '';
+    width: 5px; height: 5px;
+    background: var(--hot); border-radius: 50%;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  .live-signal.green { color: var(--accent); }
+  .live-signal.green::before { background: var(--accent); }
+
+  .card-bottom {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .card-price {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    line-height: 1;
+    font-feature-settings: 'tnum';
+  }
+  .card-price .dollar-sign {
+    font-size: 15px;
+    font-weight: 700;
+    vertical-align: top;
+    margin-right: 1px;
+    opacity: 0.7;
+  }
+  .card-price-old {
+    font-size: 12px;
+    color: var(--ink-faint);
+    text-decoration: line-through;
+    margin-left: 6px;
+  }
+  .card-save {
+    background: transparent;
+    color: var(--ink-muted);
+    border: 1px solid var(--line);
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .card-save svg {
+    width: 16px; height: 16px;
+    stroke: currentColor; fill: none; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .card-save:hover {
+    color: var(--ink);
+    border-color: var(--line-strong);
+    transform: scale(1.08);
+  }
+  .card-save.saved {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+  }
+  .card-save.saved svg { fill: currentColor; }
+
+  /* Confetti */
+  .confetti {
+    position: fixed;
+    pointer-events: none;
+    z-index: 250;
+    width: 8px; height: 8px;
+    opacity: 0;
+  }
+  @keyframes confettiFall {
+    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(120vh) rotate(720deg); opacity: 0; }
+  }
+
+  @media (max-width: 600px) {
+    .feed-mode { padding: 76px 12px 60px; }
+    .feed-hero h1 { font-size: 24px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+    .card-cover { height: 100px; }
+    .swipe-card { padding: 80px 12px 100px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Top-right: alerts + menu -->
+<div class="top-right">
+  <div class="icon-btn" title="Notifications">
+    <svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+    <span class="notif-dot"></span>
+  </div>
+  <div class="icon-btn" title="Menu">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+  </div>
+</div>
+
+<!-- Center mode switch -->
+<div class="mode-switch">
+  <button class="mode-btn active" data-mode="swipe">
+    <span class="dot"></span> Tonight
+  </button>
+  <button class="mode-btn" data-mode="feed">Browse</button>
+</div>
+
+<!-- Save confirmation toast -->
+<div class="saved-toast" id="toast">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+  <span id="toastText">Saved!</span>
+</div>
+
+<!-- ============= MODE 1: SWIPE FEED ============= -->
+<div class="swipe-feed" id="swipeFeed"></div>
+
+<!-- Scroll position indicator -->
+<div class="scroll-progress" id="scrollProgress"></div>
+
+<!-- ============= MODE 2: BROWSE FEED ============= -->
+<main class="feed-mode" id="feedMode">
+  <div class="feed-hero">
+    <h1>What's <span class="gradient-text">happening</span> tonight</h1>
+    <p>
+      <span class="live-pulse"></span>
+      <strong style="color: var(--ink); font-weight: 600;">47 new drops</strong> in the last hour
+      <span style="color: var(--ink-faint); margin: 0 6px;">·</span>
+      <span data-city-label style="color: var(--ink); font-weight: 600;">All NYC</span>
+    </p>
+  </div>
+
+  <div class="filter-bar">
+    <div class="filter-row" id="filterRow">
+      <div class="loc-search-wrap">
+        <div class="loc-input-pill">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="text" id="locSearchInput" class="loc-input" placeholder="Search neighborhood or venue" autocomplete="off" />
+          <button class="loc-clear" id="locClear" type="button" aria-label="Clear">
+            <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="loc-popover" id="locPopover">
+          <div class="loc-list" id="locList"></div>
+        </div>
+      </div>
+      <select class="filter-pill pill-select" id="when">
+        <option value="tonight">Tonight</option>
+        <option value="weekend" selected>This weekend</option>
+        <option value="week">This week</option>
+        <option value="all">Anytime</option>
+      </select>
+      <select class="filter-pill pill-select" id="maxprice">
+        <option value="25">Under $25</option>
+        <option value="50" selected>Under $50</option>
+        <option value="100">Under $100</option>
+        <option value="999">Any price</option>
+      </select>
+      <span class="filter-pill active" data-cat="all">All</span>
+      <span class="filter-pill" data-cat="concert">🎵 Concerts</span>
+      <span class="filter-pill" data-cat="sports">🏀 Sports</span>
+      <span class="filter-pill" data-cat="comedy">🎤 Comedy</span>
+      <span class="filter-pill" data-cat="theater">🎭 Theater</span>
+      <span class="filter-pill" data-cat="other">✨ Other</span>
+    </div>
+  </div>
+
+  <div class="refresh-banner" id="refreshBanner" style="display: none;">
+    <span><strong id="newCount">3</strong> new drops just landed — tap to see</span>
+    <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15A9 9 0 1 1 5.64 5.64L1 10"/></svg>
+  </div>
+
+  <!-- Picked for you -->
+  <section class="section">
+    <div class="section-head">
+      <h2>Picked for you <span class="for-you-badge">For you</span></h2>
+      <a href="#" class="see-all">See all →</a>
+    </div>
+    <div class="grid" id="forYouGrid"></div>
+  </section>
+
+  <!-- Tonight under $20 -->
+  <section class="section">
+    <div class="section-head">
+      <h2>Tonight, under $20</h2>
+      <a href="#" class="see-all">See all →</a>
+    </div>
+    <div class="grid" id="tonightGrid"></div>
+  </section>
+
+  <!-- This weekend -->
+  <section class="section">
+    <div class="section-head">
+      <h2 id="mainTitle">This weekend</h2>
+      <a href="#" class="see-all">See all →</a>
+    </div>
+    <div class="grid" id="mainGrid"></div>
+  </section>
+
+  <!-- Off the beaten path -->
+  <section class="section">
+    <div class="section-head">
+      <h2>💎 Off the beaten path</h2>
+      <a href="#" class="see-all">See all →</a>
+    </div>
+    <div class="grid" id="gemsGrid"></div>
+  </section>
+</main>
+
+<script>
+  // ===== DATA =====
+  // loc values: 'manhattan', 'brooklyn', 'queens', 'bronx', 'nj'
+  const events = [
+    { id: 1, title: "Indie Rock Night at Mercury Lounge", cat: "concert", venue: "Mercury Lounge, LES", date: "Fri 8:00 PM", when: "weekend", loc: "manhattan", price: 18, old: 35, cv: 1, viewers: 84, left: 14, trending: true },
+    { id: 2, title: "Nets vs. Hawks", cat: "sports", venue: "Barclays Center", date: "Sat 7:30 PM", when: "weekend", loc: "brooklyn", price: 32, old: 75, cv: 2, viewers: 211, left: 23, trending: true },
+    { id: 3, title: "Open Mic Comedy Showcase", cat: "comedy", venue: "Comedy Cellar", date: "Tonight 9:00 PM", when: "tonight", loc: "manhattan", price: 12, old: 20, cv: 4, viewers: 142, left: 6, urgent: true },
+    { id: 4, title: "Off-Broadway: The Last Train", cat: "theater", venue: "New World Stages", date: "Sun 3:00 PM", when: "weekend", loc: "manhattan", price: 25, old: 60, cv: 3, viewers: 38, left: 31 },
+    { id: 5, title: "Late Night Warehouse DJ Set", cat: "concert", venue: "Brooklyn Mirage", date: "Sat 11:00 PM", when: "weekend", loc: "brooklyn", price: 22, old: 45, cv: 7, viewers: 167, left: 19, trending: true },
+    { id: 6, title: "Yankees vs. Red Sox (bleachers)", cat: "sports", venue: "Yankee Stadium", date: "Sun 1:05 PM", when: "weekend", loc: "bronx", price: 14, old: 30, cv: 5, viewers: 256, left: 9, urgent: true, trending: true },
+    { id: 7, title: "Jazz Trio at Smalls", cat: "concert", venue: "Smalls Jazz Club", date: "Fri 10:30 PM", when: "weekend", loc: "manhattan", price: 25, old: 35, cv: 6, viewers: 22, left: 41 },
+    { id: 8, title: "MoMA After-Hours", cat: "other", venue: "Museum of Modern Art", date: "Sat 6:00 PM", when: "weekend", loc: "manhattan", price: 15, old: 30, cv: 8, viewers: 67, left: 28, gem: true },
+    { id: 9, title: "Standup: Hot New Comics", cat: "comedy", venue: "Caveat", date: "Sat 8:00 PM", when: "weekend", loc: "manhattan", price: 10, old: 18, cv: 4, viewers: 91, left: 12, urgent: true },
+    { id: 10, title: "Devils vs. Rangers", cat: "sports", venue: "Prudential Center", date: "Sat 7:00 PM", when: "weekend", loc: "nj", price: 28, old: 80, cv: 2, viewers: 178, left: 17, trending: true },
+    { id: 11, title: "Indie Film Premiere + Q&A", cat: "other", venue: "IFC Center", date: "Fri 7:30 PM", when: "weekend", loc: "manhattan", price: 16, old: 25, cv: 3, viewers: 44, left: 22, gem: true },
+    { id: 12, title: "Sleep Token Tribute Show", cat: "concert", venue: "Knitting Factory", date: "Sun 9:00 PM", when: "weekend", loc: "brooklyn", price: 20, old: 40, cv: 1, viewers: 103, left: 16 },
+    { id: 13, title: "Bookshop Poetry Reading", cat: "other", venue: "McNally Jackson", date: "Tonight 7:00 PM", when: "tonight", loc: "manhattan", price: 8, old: 15, cv: 5, viewers: 19, left: 24, gem: true },
+    { id: 14, title: "Improv Anywhere", cat: "comedy", venue: "Magnet Theater", date: "Tonight 10:30 PM", when: "tonight", loc: "manhattan", price: 11, old: 18, cv: 4, viewers: 56, left: 13 },
+    { id: 15, title: "Korean BBQ Pop-Up", cat: "other", venue: "Bushwick warehouse", date: "Sat 8:00 PM", when: "weekend", loc: "brooklyn", price: 24, old: 45, cv: 8, viewers: 78, left: 8, urgent: true, gem: true },
+    { id: 16, title: "Liberty vs. Sun (WNBA)", cat: "sports", venue: "Barclays Center", date: "Fri 7:30 PM", when: "weekend", loc: "brooklyn", price: 18, old: 40, cv: 2, viewers: 134, left: 21, trending: true },
+    { id: 17, title: "Underground Hip-Hop Showcase", cat: "concert", venue: "Webster Hall", date: "Sat 9:00 PM", when: "weekend", loc: "manhattan", price: 19, old: 35, cv: 7, viewers: 89, left: 18 },
+    { id: 18, title: "Silent Disco in Prospect Park", cat: "other", venue: "Prospect Park", date: "Sat 6:00 PM", when: "weekend", loc: "brooklyn", price: 12, old: 22, cv: 5, viewers: 152, left: 7, urgent: true, gem: true, trending: true }
+  ];
+
+  const locLabel = { all: 'All NYC', manhattan: 'Manhattan', brooklyn: 'Brooklyn', queens: 'Queens', bronx: 'Bronx', nj: 'New Jersey' };
+
+  // ===== STATE =====
+  const state = {
+    mode: 'swipe',
+    swipeIndex: 0,
+    saved: new Set(),
+    savedAmount: 0,
+    cat: 'all',
+    when: 'weekend',
+    loc: 'all',
+    venueFilter: null,
+    maxprice: 50
+  };
+
+  // Tonight events for swipe mode (filtered by location/venue, sorted by urgency)
+  let tonightEvents = [];
+  function rebuildTonightEvents() {
+    tonightEvents = events
+      .filter(e => {
+        if (!(e.when === 'tonight' || e.urgent)) return false;
+        if (state.venueFilter) return e.venue === state.venueFilter;
+        if (state.loc !== 'all' && e.loc !== state.loc) return false;
+        return true;
+      })
+      .sort((a, b) => (b.trending ? 1 : 0) - (a.trending ? 1 : 0))
+      .slice(0, 8);
+  }
+  rebuildTonightEvents();
+
+  // ===== MODE SWITCHING =====
+  const swipeFeed = document.getElementById('swipeFeed');
+  const feedMode = document.getElementById('feedMode');
+  const scrollProgress = document.getElementById('scrollProgress');
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.mode = btn.dataset.mode;
+      if (state.mode === 'swipe') {
+        swipeFeed.style.display = 'block';
+        feedMode.classList.remove('active');
+        scrollProgress.style.display = 'flex';
+      } else {
+        swipeFeed.style.display = 'none';
+        feedMode.classList.add('active');
+        scrollProgress.style.display = 'none';
+      }
+    });
+  });
+
+  // ===== SWIPE FEED =====
+  function dealPct(e) { return Math.round(((e.old - e.price) / e.old) * 100); }
+  const catLabel = { concert: 'Concert', sports: 'Sports', theater: 'Theater', comedy: 'Comedy', other: 'Event' };
+
+  function buildSwipeCard(e, index) {
+    return `
+      <div class="swipe-card" data-idx="${index}" data-id="${e.id}">
+        <div class="swipe-card-inner">
+          <div class="quick-save" data-save-id="${e.id}" title="Save">
+            <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </div>
+          <div class="swipe-cover cv-${e.cv}">
+            <div class="cover-top">
+              <div class="cover-badges">
+                <span class="cat-tag">${catLabel[e.cat]}</span>
+                ${e.urgent ? `<span class="live-tag"><span class="pulse-dot"></span>Selling fast</span>` : ''}
+              </div>
+            </div>
+            ${''}
+            <div class="cover-text">
+              <div class="cover-meta">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                ${e.date}
+              </div>
+              <div class="cover-title">${e.title}</div>
+              <div class="cover-venue">
+                <svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                ${e.venue}
+              </div>
+            </div>
+          </div>
+          ${e.urgent ? `
+            <div class="urgency-strip">
+              <span class="left-count">Only ${e.left} left at this price</span>
+              <span class="countdown" data-countdown="${e.id}">04:32:15</span>
+            </div>
+          ` : ''}
+          <div class="price-panel">
+            <div class="price-block">
+              <div class="price-now"><span class="dollar-sign">$</span>${e.price}</div>
+              <div class="price-context">
+                <span class="price-old">$${e.old}</span>
+                <span class="save-amount">save $${e.old - e.price}</span>
+              </div>
+            </div>
+            <button class="grab-btn">
+              Grab it →
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSwipe() {
+    if (tonightEvents.length === 0) {
+      swipeFeed.innerHTML = `
+        <div style="height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--ink-muted);">
+          <div>
+            <div style="font-size: 48px; margin-bottom: 12px;">📍</div>
+            <div style="color: var(--ink); font-size: 18px; font-weight: 600; margin-bottom: 6px;">No drops in this area tonight</div>
+            <div style="font-size: 14px;">Try a different location or check back later.</div>
+          </div>
+        </div>`;
+      document.getElementById('scrollProgress').innerHTML = '';
+      return;
+    }
+    swipeFeed.innerHTML = tonightEvents.map((e, i) => buildSwipeCard(e, i)).join('');
+
+    // Build scroll progress dots
+    const progress = document.getElementById('scrollProgress');
+    progress.innerHTML = tonightEvents.map((_, i) => `<div class="scroll-dot ${i === 0 ? 'active' : ''}"></div>`).join('');
+
+    // Mark first card as in-view immediately
+    const firstCard = swipeFeed.querySelector('.swipe-card');
+    if (firstCard) firstCard.classList.add('in-view');
+
+    // Intersection observer to scale up the card currently in view
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.intersectionRatio > 0.6) {
+          document.querySelectorAll('.swipe-card').forEach(c => c.classList.remove('in-view'));
+          entry.target.classList.add('in-view');
+          const idx = parseInt(entry.target.dataset.idx);
+          state.swipeIndex = idx;
+          document.querySelectorAll('.scroll-dot').forEach((d, i) => {
+            d.classList.toggle('active', i === idx);
+          });
+        }
+      });
+    }, { root: swipeFeed, threshold: [0.6] });
+
+    document.querySelectorAll('.swipe-card').forEach(card => observer.observe(card));
+
+    // Wire up save hearts
+    document.querySelectorAll('.quick-save').forEach(btn => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const id = parseInt(btn.dataset.saveId);
+        const event = events.find(x => x.id === id);
+        if (event && !state.saved.has(id)) {
+          state.saved.add(id);
+          state.savedAmount += (event.old - event.price);
+          btn.classList.add('saved');
+          fireConfetti();
+          showToast(`Saved · $${event.old - event.price} potential`);
+        }
+      });
+    });
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    document.getElementById('toastText').textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 1800);
+  }
+
+  function fireConfetti() {
+    const colors = ['#84cc16', '#f97316', '#ec4899', '#fbbf24', '#3b82f6'];
+    for (let i = 0; i < 18; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = (50 + (Math.random() * 60 - 30)) + '%';
+      c.style.top = '20%';
+      c.style.background = colors[Math.floor(Math.random() * colors.length)];
+      c.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+      c.style.animation = `confettiFall ${1 + Math.random()}s ease-out forwards`;
+      c.style.animationDelay = (Math.random() * 0.2) + 's';
+      c.style.opacity = '1';
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 2200);
+    }
+  }
+
+  // ===== COUNTDOWN TIMERS =====
+  function updateCountdowns() {
+    document.querySelectorAll('[data-countdown]').forEach(el => {
+      // Decrement a stored time, or generate one
+      let secs = parseInt(el.dataset.secs);
+      if (isNaN(secs)) secs = 4 * 3600 + 32 * 60 + 15;
+      secs--;
+      if (secs <= 0) secs = 3 * 3600;
+      el.dataset.secs = secs;
+      const h = String(Math.floor(secs / 3600)).padStart(2, '0');
+      const m = String(Math.floor((secs % 3600) / 60)).padStart(2, '0');
+      const s = String(secs % 60).padStart(2, '0');
+      el.textContent = `${h}:${m}:${s}`;
+    });
+  }
+  setInterval(updateCountdowns, 1000);
+
+  // ===== FAKE "NEW DROPS" BANNER (Feed mode) =====
+  setTimeout(() => {
+    if (state.mode === 'feed') {
+      document.getElementById('refreshBanner').style.display = 'flex';
+    }
+  }, 8000);
+  document.getElementById('refreshBanner').addEventListener('click', (ev) => {
+    ev.currentTarget.style.display = 'none';
+    showToast('Feed refreshed · 3 new drops');
+  });
+
+  // ===== FEED MODE RENDER =====
+  function cardHTML(e) {
+    let liveSignal = '';
+    if (e.urgent) liveSignal = `<div class="live-signal">Only ${e.left} left</div>`;
+    return `
+      <article class="card">
+        <div class="card-cover cv-${e.cv}">
+          <span class="mini-cat">${catLabel[e.cat]}</span>
+        </div>
+        <div class="card-body">
+          <h3 class="card-title">${e.title}</h3>
+          <div class="card-meta">
+            <span>${e.venue}</span>
+            <span>${e.date}</span>
+          </div>
+          ${liveSignal}
+          <div class="card-bottom">
+            <div>
+              <span class="card-price"><span class="dollar-sign">$</span>${e.price}</span>
+              <span class="card-price-old">$${e.old}</span>
+            </div>
+            <button class="card-save" data-id="${e.id}" aria-label="Save"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function applyFilters(list) {
+    return list.filter(e => {
+      if (state.cat !== 'all' && e.cat !== state.cat) return false;
+      if (state.venueFilter && e.venue !== state.venueFilter) return false;
+      else if (!state.venueFilter && state.loc !== 'all' && e.loc !== state.loc) return false;
+      if (e.price > state.maxprice) return false;
+      return true;
+    });
+  }
+
+  function renderFeed() {
+    // For you = "personalized" picks (highest urgency + trending)
+    const forYou = events.filter(e => e.trending || e.urgent).slice(0, 4);
+    document.getElementById('forYouGrid').innerHTML = applyFilters(forYou).map(cardHTML).join('') || '<div style="grid-column:1/-1;color:var(--ink-muted);padding:20px;text-align:center;font-size:14px;">Nothing matches your filters yet.</div>';
+
+    const tonight = events.filter(e => e.when === 'tonight' && e.price < 20);
+    document.getElementById('tonightGrid').innerHTML = applyFilters(tonight).map(cardHTML).join('') || '<div style="grid-column:1/-1;color:var(--ink-muted);padding:20px;text-align:center;font-size:14px;">No tonight deals under $20 in this category.</div>';
+
+    const whenList = events.filter(e => state.when === 'all' || e.when === state.when);
+    document.getElementById('mainGrid').innerHTML = applyFilters(whenList).map(cardHTML).join('');
+
+    const gems = events.filter(e => e.gem);
+    document.getElementById('gemsGrid').innerHTML = applyFilters(gems).map(cardHTML).join('');
+
+    // Wire up save buttons
+    document.querySelectorAll('.card-save').forEach(btn => {
+      const id = parseInt(btn.dataset.id);
+      if (state.saved.has(id)) btn.classList.add('saved');
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const e = events.find(x => x.id === id);
+        if (e && !state.saved.has(id)) {
+          state.saved.add(id);
+          state.savedAmount += (e.old - e.price);
+          fireConfetti();
+          showToast(`Saved · $${e.old - e.price} potential`);
+          btn.classList.add('saved');
+        }
+      });
+    });
+  }
+
+  document.getElementById('filterRow').addEventListener('click', (ev) => {
+    if (!ev.target.classList.contains('filter-pill') || ev.target.tagName === 'SELECT') return;
+    if (!ev.target.dataset.cat) return;
+    document.querySelectorAll('.filter-pill[data-cat]').forEach(c => c.classList.remove('active'));
+    ev.target.classList.add('active');
+    state.cat = ev.target.dataset.cat;
+    renderFeed();
+  });
+  document.getElementById('when').addEventListener('change', (ev) => {
+    state.when = ev.target.value;
+    document.getElementById('mainTitle').textContent = { tonight: 'Tonight', weekend: 'This weekend', week: 'This week', all: 'Anytime' }[ev.target.value];
+    renderFeed();
+  });
+  document.getElementById('maxprice').addEventListener('change', (ev) => {
+    state.maxprice = parseInt(ev.target.value);
+    renderFeed();
+  });
+
+  // ===== LOCATION SEARCH POPOVER =====
+  // Locations list — includes boroughs and known venues from the dataset.
+  // Each venue entry maps to its borough so picking it filters correctly.
+  const locOptions = [
+    { value: 'all', label: 'All NYC', type: 'all' },
+    { value: 'manhattan', label: 'Manhattan', type: 'borough' },
+    { value: 'brooklyn', label: 'Brooklyn', type: 'borough' },
+    { value: 'queens', label: 'Queens', type: 'borough' },
+    { value: 'bronx', label: 'Bronx', type: 'borough' },
+    { value: 'nj', label: 'New Jersey', type: 'borough' }
+  ];
+  // Build venue list from events
+  const seenVenues = new Set();
+  events.forEach(e => {
+    if (!seenVenues.has(e.venue)) {
+      seenVenues.add(e.venue);
+      locOptions.push({ value: e.loc, label: e.venue, type: 'venue', venueName: e.venue });
+    }
+  });
+
+  const locInputPill = document.querySelector('.loc-input-pill');
+  const locPopover = document.getElementById('locPopover');
+  const locSearchInput = document.getElementById('locSearchInput');
+  const locList = document.getElementById('locList');
+  const locClear = document.getElementById('locClear');
+
+  // Filter out "All NYC" since that's now just the empty state
+  const locOptionsBrowsable = locOptions.filter(o => o.value !== 'all');
+
+  function renderLocList(query) {
+    const q = (query || '').trim().toLowerCase();
+    const filtered = q
+      ? locOptionsBrowsable.filter(o => o.label.toLowerCase().includes(q))
+      : locOptionsBrowsable;
+
+    if (filtered.length === 0) {
+      locList.innerHTML = `<div class="loc-list-empty">No matches for "${query}"</div>`;
+      return;
+    }
+
+    locList.innerHTML = filtered.map(o => {
+      const isActive = (o.type === 'venue' && state.venueFilter === o.venueName) ||
+                       (o.type !== 'venue' && state.loc === o.value && !state.venueFilter);
+      const icon = o.type === 'venue'
+        ? '<svg viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>'
+        : '<svg viewBox="0 0 24 24"><path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21V12h6v9"/></svg>';
+      return `
+        <div class="loc-item ${isActive ? 'active' : ''}" data-val="${o.value}" data-type="${o.type}" data-venue="${o.venueName || ''}">
+          <span class="loc-icon">${icon}</span>
+          <span class="loc-name">${o.label}</span>
+        </div>
+      `;
+    }).join('');
+
+    // Wire up clicks
+    locList.querySelectorAll('.loc-item').forEach(item => {
+      item.addEventListener('mousedown', (ev) => {
+        // Use mousedown so the input doesn't lose focus first (which would close the popover)
+        ev.preventDefault();
+        const val = item.dataset.val;
+        const type = item.dataset.type;
+        const venue = item.dataset.venue;
+        const display = item.querySelector('.loc-name').textContent;
+
+        state.loc = val;
+        state.venueFilter = (type === 'venue') ? venue : null;
+
+        locSearchInput.value = display;
+        locInputPill.classList.add('has-value');
+
+        document.querySelectorAll('[data-city-label]').forEach(el => {
+          el.textContent = display;
+        });
+
+        closeLocPopover();
+        locSearchInput.blur();
+        rebuildTonightEvents();
+        renderSwipe();
+        renderFeed();
+      });
+    });
+  }
+
+  function openLocPopover() {
+    locPopover.classList.add('open');
+    renderLocList(locSearchInput.value);
+  }
+  function closeLocPopover() {
+    locPopover.classList.remove('open');
+  }
+
+  function clearLocation() {
+    state.loc = 'all';
+    state.venueFilter = null;
+    locSearchInput.value = '';
+    locInputPill.classList.remove('has-value');
+    document.querySelectorAll('[data-city-label]').forEach(el => {
+      el.textContent = 'All NYC';
+    });
+    rebuildTonightEvents();
+    renderSwipe();
+    renderFeed();
+    locSearchInput.focus();
+    renderLocList('');
+  }
+
+  locSearchInput.addEventListener('focus', openLocPopover);
+  locSearchInput.addEventListener('input', (ev) => {
+    // While typing, if user clears the field, also clear the filter
+    if (ev.target.value === '' && (state.loc !== 'all' || state.venueFilter)) {
+      state.loc = 'all';
+      state.venueFilter = null;
+      locInputPill.classList.remove('has-value');
+      document.querySelectorAll('[data-city-label]').forEach(el => {
+        el.textContent = 'All NYC';
+      });
+      rebuildTonightEvents();
+      renderSwipe();
+      renderFeed();
+    }
+    if (!locPopover.classList.contains('open')) openLocPopover();
+    renderLocList(ev.target.value);
+  });
+  locSearchInput.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      closeLocPopover();
+      locSearchInput.blur();
+    }
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      const firstItem = locList.querySelector('.loc-item');
+      if (firstItem) {
+        // Trigger the same mousedown behavior
+        firstItem.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      }
+    }
+  });
+  locClear.addEventListener('mousedown', (ev) => {
+    ev.preventDefault();
+    clearLocation();
+  });
+
+  // Close on outside click
+  document.addEventListener('click', (ev) => {
+    if (!locPopover.contains(ev.target) && !locInputPill.contains(ev.target)) {
+      closeLocPopover();
+    }
+  });
+
+  // ===== INITIAL RENDER =====
+  renderSwipe();
+  renderFeed();
+</script>
+
+</body>
+</html>
